@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iPhone 定位模拟小工具 (iOS 17~27+)</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 390px;
+      min-width: 340px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      color: var(--text);
+      background: #334155;
+    }
+    button:hover { background: #475569; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.32); }
+
+    .btn-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .btn-warn:hover { background: rgba(245, 158, 11, 0.32); }
+
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    .flex-1 { flex: 1; }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .coord-preview {
+      font-size: 11px;
+      color: var(--muted);
+      background: #0f172a;
+      border-radius: 6px;
+      padding: 6px 8px;
+      line-height: 1.6;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .fav-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .fav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #e2e8f0;
+    }
+    .fav-chip:hover { border-color: var(--primary); color: #fff; }
+    .fav-del {
+      color: var(--muted);
+      font-weight: bold;
+      margin-left: 2px;
+    }
+    .fav-del:hover { color: var(--danger); }
+
+    .log-box {
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 110px;
+      overflow-y: auto;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .log-ok { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    .log-err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      height: 100vh;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0b1220;
+    }
+
+    .map-search {
+      position: absolute;
+      top: 14px;
+      left: 56px;
+      right: 14px;
+      max-width: 480px;
+      z-index: 1000;
+      display: flex;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.92);
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+
+    .search-results {
+      position: absolute;
+      top: 66px;
+      left: 56px;
+      width: 480px;
+      max-width: calc(100% - 70px);
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+
+    .search-item {
+      padding: 9px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--panel-2); }
+
+    .map-layer-toggle {
+      position: absolute;
+      bottom: 20px;
+      right: 16px;
+      z-index: 1000;
+      display: flex;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.92);
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .map-layer-toggle button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    @media (max-width: 820px) {
+      body { flex-direction: column; overflow: auto; height: auto; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .map-wrap { height: 60vh; min-height: 380px; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="header">
+      <h1>📍 iPhone 定位模拟小工具</h1>
+      <p>支持 iOS 17 / 18 / 26 / 27+ · 仅限开发与测试使用</p>
+    </div>
+
+    <!-- Environment & Tunnel Status -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. 运行环境与隧道</span>
+        <button class="btn-sm" onclick="refreshAll()">刷新</button>
+      </div>
+      <div class="status-row">
+        <span>pymobiledevice3 驱动</span>
+        <span id="badge-pmd3" class="badge badge-warn">检测中...</span>
+      </div>
+      <div class="status-row">
+        <span>iOS 17~27 隧道服务 (tunneld)</span>
+        <span id="badge-tunneld" class="badge badge-warn">检测中...</span>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start-tunnel" class="btn-warn flex-1 btn-sm" onclick="startTunneld()">
+          启动隧道服务 (需管理员)
+        </button>
+      </div>
+      <div class="btn-row">
+        <button class="flex-1 btn-sm" onclick="revealDevMode()" title="如果手机设置里看不到开发者模式，点此按钮显示">
+          显示开发者模式
+        </button>
+        <button class="flex-1 btn-sm" onclick="mountDDI()" title="若提示找不到开发者服务可点击挂载">
+          挂载开发者镜像
+        </button>
+      </div>
+    </section>
+
+    <!-- Device Selector -->
+    <section class="card">
+      <div class="card-title">
+        <span>2. 选择已连接的 iPhone</span>
+        <button class="btn-sm" onclick="loadDevices()">扫描 USB</button>
+      </div>
+      <select id="device-select">
+        <option value="">自动选择第一台设备</option>
+      </select>
+    </section>
+
+    <!-- Coordinates & Actions -->
+    <section class="card">
+      <div class="card-title">
+        <span>3. 目标坐标（点击地图选点）</span>
+        <select id="coord-type" style="width:auto; padding:3px 8px; font-size:11px;" onchange="onCoordTypeChange()">
+          <option value="gcj02">GCJ-02 (高德/国内)</option>
+          <option value="wgs84">WGS-84 (原始GPS)</option>
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="input-lat">纬度 (Latitude)</label>
+          <input id="input-lat" type="number" step="0.000001" value="39.908823" onchange="syncFromInputs()" />
+        </div>
+        <div>
+          <label class="field-label" for="input-lon">经度 (Longitude)</label>
+          <input id="input-lon" type="number" step="0.000001" value="116.397470" onchange="syncFromInputs()" />
+        </div>
+      </div>
+
+      <div class="coord-preview" id="coord-preview">
+        GCJ-02: 39.908823, 116.397470<br />
+        WGS-84: 计算中...
+      </div>
+
+      <label class="checkbox-row">
+        <input id="keep-alive" type="checkbox" checked />
+        <span>锁屏防重置保活（每 30 秒自动续期）</span>
+      </label>
+
+      <div class="btn-row">
+        <button id="btn-set" class="btn-primary flex-1" onclick="applyLocation()">修改手机定位</button>
+        <button id="btn-clear" class="btn-danger" onclick="clearLocation()">恢复真实定位</button>
+      </div>
+    </section>
+
+    <!-- Favorites -->
+    <section class="card">
+      <div class="card-title">
+        <span>常用地点</span>
+        <button class="btn-sm" onclick="saveCurrentFavorite()">+ 收藏当前点</button>
+      </div>
+      <div id="fav-list" class="fav-list"></div>
+    </section>
+
+    <!-- Output Log -->
+    <section class="card">
+      <div class="card-title">
+        <span>运行状态</span>
+        <span id="sim-badge" class="badge badge-warn">未模拟</span>
+      </div>
+      <div id="log-box" class="log-box">就绪。请用数据线连接 iPhone，解锁手机并开启「开发者模式」。</div>
+    </section>
+  </aside>
+
+  <main class="map-wrap">
+    <div class="map-search">
+      <input
+        id="search-input"
+        type="text"
+        placeholder="搜索地名，或直接粘贴经纬度 (如 31.2304, 121.4737)"
+        onkeydown="if(event.key==='Enter') searchPlace()"
+      />
+      <button class="btn-primary btn-sm" onclick="searchPlace()">搜索</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+
+    <div id="map"></div>
+
+    <div class="map-layer-toggle">
+      <button id="layer-gaode" class="btn-sm active" onclick="switchLayer('gaode')">高德地图 (国内)</button>
+      <button id="layer-osm" class="btn-sm" onclick="switchLayer('osm')">OpenStreetMap (海外)</button>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const DEFAULT_FAVS = [
+      { name: "北京天安门", lat: 39.908823, lon: 116.397470, type: "gcj02", preset: true },
+      { name: "上海外滩", lat: 31.239702, lon: 121.490488, type: "gcj02", preset: true },
+      { name: "深圳市民中心", lat: 22.543096, lon: 114.057865, type: "gcj02", preset: true },
+      { name: "东京涩谷", lat: 35.659516, lon: 139.700464, type: "wgs84", preset: true },
+      { name: "纽约时代广场", lat: 40.758000, lon: -73.985500, type: "wgs84", preset: true }
+    ];
+
+    let currentLayerName = "gaode";
+    let map, marker, gaodeLayer, osmLayer;
+
+    function setLog(msg, type = "") {
+      const box = document.getElementById("log-box");
+      box.textContent = msg;
+      box.className = "log-box" + (type === "ok" ? " log-ok" : type === "err" ? " log-err" : "");
+    }
+
+    function initMap() {
+      if (typeof L === "undefined") {
+        setLog("地图脚本加载失败（请检查网络连接）。你仍可直接在左侧输入经纬度修改定位。", "err");
+        return;
+      }
+
+      map = L.map("map", { zoomControl: true }).setView([39.908823, 116.397470], 13);
+
+      gaodeLayer = L.tileLayer(
+        "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
+        { subdomains: "1234", maxZoom: 18, attribution: "© 高德地图" }
+      );
+
+      osmLayer = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 19, attribution: "© OpenStreetMap" }
+      );
+
+      gaodeLayer.addTo(map);
+
+      marker = L.marker([39.908823, 116.397470], { draggable: true }).addTo(map);
+      marker.on("dragend", () => {
+        const pos = marker.getLatLng();
+        updateSelectedPoint(pos.lat, pos.lng, currentLayerName === "gaode" ? "gcj02" : "wgs84", false);
+      });
+
+      map.on("click", (e) => {
+        updateSelectedPoint(e.latlng.lat, e.latlng.lng, currentLayerName === "gaode" ? "gcj02" : "wgs84", false);
+      });
+    }
+
+    function switchLayer(name) {
+      if (!map) return;
+      currentLayerName = name;
+      document.getElementById("layer-gaode").classList.toggle("active", name === "gaode");
+      document.getElementById("layer-osm").classList.toggle("active", name === "osm");
+
+      if (name === "gaode") {
+        if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
+        gaodeLayer.addTo(map);
+        document.getElementById("coord-type").value = "gcj02";
+      } else {
+        if (map.hasLayer(gaodeLayer)) map.removeLayer(gaodeLayer);
+        osmLayer.addTo(map);
+        document.getElementById("coord-type").value = "wgs84";
+      }
+      syncFromInputs();
+    }
+
+    async function updateSelectedPoint(lat, lon, coordType, panMap = true) {
+      document.getElementById("input-lat").value = Number(lat).toFixed(6);
+      document.getElementById("input-lon").value = Number(lon).toFixed(6);
+      document.getElementById("coord-type").value = coordType;
+
+      if (marker) {
+        marker.setLatLng([lat, lon]);
+        if (panMap && map) map.setView([lat, lon], Math.max(map.getZoom(), 14));
+      }
+      await updateCoordPreview(lat, lon, coordType);
+    }
+
+    async function syncFromInputs() {
+      const lat = parseFloat(document.getElementById("input-lat").value);
+      const lon = parseFloat(document.getElementById("input-lon").value);
+      const coordType = document.getElementById("coord-type").value;
+      if (Number.isNaN(lat) || Number.isNaN(lon)) return;
+      if (marker) {
+        marker.setLatLng([lat, lon]);
+        if (map) map.panTo([lat, lon]);
+      }
+      await updateCoordPreview(lat, lon, coordType);
+    }
+
+    function onCoordTypeChange() {
+      syncFromInputs();
+    }
+
+    async function updateCoordPreview(lat, lon, fromType) {
+      try {
+        const res = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat, lon, from: fromType })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById("coord-preview").innerHTML =
+            `GCJ-02 (高德): ${data.gcj02.lat.toFixed(6)}, ${data.gcj02.lon.toFixed(6)}<br/>` +
+            `WGS-84 (iPhone): ${data.wgs84.lat.toFixed(6)}, ${data.wgs84.lon.toFixed(6)}`;
+        }
+      } catch (e) {
+        // ignore preview errors
+      }
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+
+        const pmd3 = document.getElementById("badge-pmd3");
+        pmd3.textContent = data.pymobiledevice3_installed ? "已安装" : "未安装";
+        pmd3.className = "badge " + (data.pymobiledevice3_installed ? "badge-ok" : "badge-err");
+
+        const td = document.getElementById("badge-tunneld");
+        td.textContent = data.tunneld_running ? "运行中" : "未启动";
+        td.className = "badge " + (data.tunneld_running ? "badge-ok" : "badge-warn");
+
+        const simBadge = document.getElementById("sim-badge");
+        if (data.simulation && data.simulation.active) {
+          simBadge.textContent = data.simulation.keep_alive ? "模拟中 (保活)" : "模拟中";
+          simBadge.className = "badge badge-ok";
+        } else {
+          simBadge.textContent = "未模拟";
+          simBadge.className = "badge badge-warn";
+        }
+      } catch (err) {
+        setLog("无法连接本地服务，请确认 server.py 正在运行。", "err");
+      }
+    }
+
+    async function loadDevices() {
+      const sel = document.getElementById("device-select");
+      try {
+        const res = await fetch("/api/devices");
+        const data = await res.json();
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">自动选择第一台设备</option>';
+        if (data.ok && Array.isArray(data.devices)) {
+          data.devices.forEach((d) => {
+            const opt = document.createElement("option");
+            opt.value = d.udid;
+            opt.textContent = `${d.name} (iOS ${d.version}) [${d.udid.slice(0, 8)}...]`;
+            sel.appendChild(opt);
+          });
+          if (prev) sel.value = prev;
+          if (data.devices.length > 0 && !sel.value) {
+            sel.value = data.devices[0].udid;
+          }
+          if (data.devices.length === 0) {
+            setLog("未检测到 USB 连接的 iPhone。请检查数据线、解锁手机并点击「信任此电脑」。");
+          }
+        } else if (data.error) {
+          setLog(data.error, "err");
+        }
+      } catch (err) {
+        setLog("扫描设备失败: " + err.message, "err");
+      }
+    }
+
+    async function startTunneld() {
+      setLog("正在请求启动隧道服务 (tunneld)...");
+      const res = await fetch("/api/tunneld/start", { method: "POST" });
+      const data = await res.json();
+      setLog(data.message, data.ok ? "ok" : "err");
+      setTimeout(loadStatus, 3500);
+    }
+
+    async function revealDevMode() {
+      const udid = document.getElementById("device-select").value;
+      setLog("正在向 iPhone 发送显示「开发者模式」指令...");
+      const res = await fetch("/api/developer-mode/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ udid })
+      });
+      const data = await res.json();
+      setLog(data.message, data.ok ? "ok" : "err");
+    }
+
+    async function mountDDI() {
+      const udid = document.getElementById("device-select").value;
+      setLog("正在自动挂载开发者镜像 (首次可能需要联网下载，请稍候)...");
+      const res = await fetch("/api/mount", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ udid })
+      });
+      const data = await res.json();
+      setLog(data.message, data.ok ? "ok" : "err");
+    }
+
+    async function applyLocation() {
+      const lat = parseFloat(document.getElementById("input-lat").value);
+      const lon = parseFloat(document.getElementById("input-lon").value);
+      const coordType = document.getElementById("coord-type").value;
+      const udid = document.getElementById("device-select").value;
+      const keepAlive = document.getElementById("keep-alive").checked;
+
+      if (Number.isNaN(lat) || Number.isNaN(lon)) {
+        setLog("请先在地图上选点或输入有效经纬度。", "err");
+        return;
+      }
+
+      const btn = document.getElementById("btn-set");
+      btn.disabled = true;
+      setLog("正在发送模拟定位到 iPhone...");
+
+      try {
+        const res = await fetch("/api/location/set", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat, lon, coord_type: coordType, udid, keep_alive: keepAlive })
+        });
+        const data = await res.json();
+        setLog(data.ok ? `定位修改成功！\n${data.message}` : `定位修改失败：\n${data.message}`, data.ok ? "ok" : "err");
+        await loadStatus();
+      } catch (err) {
+        setLog("请求失败: " + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function clearLocation() {
+      const udid = document.getElementById("device-select").value;
+      const btn = document.getElementById("btn-clear");
+      btn.disabled = true;
+      setLog("正在恢复 iPhone 真实定位...");
+      try {
+        const res = await fetch("/api/location/clear", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ udid })
+        });
+        const data = await res.json();
+        setLog(data.message, data.ok ? "ok" : "err");
+        await loadStatus();
+      } catch (err) {
+        setLog("请求失败: " + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function searchPlace() {
+      const q = document.getElementById("search-input").value.trim();
+      const box = document.getElementById("search-results");
+      if (!q) {
+        box.style.display = "none";
+        return;
+      }
+
+      // Direct "lat, lon" input support
+      const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lon = parseFloat(coordMatch[2]);
+        box.style.display = "none";
+        await updateSelectedPoint(lat, lon, document.getElementById("coord-type").value, true);
+        setLog(`已定位到坐标: ${lat}, ${lon}`);
+        return;
+      }
+
+      box.innerHTML = '<div class="search-item">搜索中...</div>';
+      box.style.display = "block";
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=zh-CN&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url);
+        const items = await res.json();
+        if (!Array.isArray(items) || items.length === 0) {
+          box.innerHTML = '<div class="search-item">未找到匹配地点，可尝试更具体的名称或直接输入经纬度。</div>';
+          return;
+        }
+        box.innerHTML = "";
+        items.forEach((item) => {
+          const div = document.createElement("div");
+          div.className = "search-item";
+          div.textContent = item.display_name;
+          div.onclick = async () => {
+            box.style.display = "none";
+            // Nominatim returns WGS-84 coordinates; convert if user is on Gaode layer
+            const wLat = parseFloat(item.lat);
+            const wLon = parseFloat(item.lon);
+            if (currentLayerName === "gaode") {
+              const r = await fetch("/api/convert", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lat: wLat, lon: wLon, from: "wgs84" })
+              });
+              const d = await r.json();
+              if (d.ok) {
+                await updateSelectedPoint(d.gcj02.lat, d.gcj02.lon, "gcj02", true);
+                return;
+              }
+            }
+            await updateSelectedPoint(wLat, wLon, "wgs84", true);
+          };
+          box.appendChild(div);
+        });
+      } catch (err) {
+        box.innerHTML = '<div class="search-item">搜索接口请求失败，请检查网络或直接在地图点击选点。</div>';
+      }
+    }
+
+    function getFavorites() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("iphone_loc_favs") || "[]");
+        return [...DEFAULT_FAVS, ...(Array.isArray(saved) ? saved : [])];
+      } catch {
+        return [...DEFAULT_FAVS];
+      }
+    }
+
+    function renderFavorites() {
+      const container = document.getElementById("fav-list");
+      container.innerHTML = "";
+      const favs = getFavorites();
+      favs.forEach((f, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "fav-chip";
+        chip.textContent = f.name;
+        chip.onclick = async () => {
+          if (f.type === "wgs84" && currentLayerName === "gaode") {
+            switchLayer("osm");
+          } else if (f.type === "gcj02" && currentLayerName === "osm") {
+            switchLayer("gaode");
+          }
+          await updateSelectedPoint(f.lat, f.lon, f.type, true);
+        };
+        if (!f.preset) {
+          const del = document.createElement("span");
+          del.className = "fav-del";
+          del.textContent = "×";
+          del.onclick = (e) => {
+            e.stopPropagation();
+            const customIdx = idx - DEFAULT_FAVS.length;
+            const saved = JSON.parse(localStorage.getItem("iphone_loc_favs") || "[]");
+            saved.splice(customIdx, 1);
+            localStorage.setItem("iphone_loc_favs", JSON.stringify(saved));
+            renderFavorites();
+          };
+          chip.appendChild(del);
+        }
+        container.appendChild(chip);
+      });
+    }
+
+    function saveCurrentFavorite() {
+      const name = prompt("给当前地点起个名字：");
+      if (!name || !name.trim()) return;
+      const lat = parseFloat(document.getElementById("input-lat").value);
+      const lon = parseFloat(document.getElementById("input-lon").value);
+      const type = document.getElementById("coord-type").value;
+      const saved = JSON.parse(localStorage.getItem("iphone_loc_favs") || "[]");
+      saved.push({ name: name.trim(), lat, lon, type });
+      localStorage.setItem("iphone_loc_favs", JSON.stringify(saved));
+      renderFavorites();
+    }
+
+    async function refreshAll() {
+      await loadStatus();
+      await loadDevices();
+    }
+
+    // Close search dropdown when clicking outside
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".map-search") && !e.target.closest("#search-results")) {
+        document.getElementById("search-results").style.display = "none";
+      }
+    });
+
+    initMap();
+    renderFavorites();
+    syncFromInputs();
+    refreshAll();
+    setInterval(loadStatus, 6000);
+  </script>
+</body>
+</html>
